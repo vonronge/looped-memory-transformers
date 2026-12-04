@@ -1,0 +1,92 @@
+arm=A flavor=vanilla seed=0 params=25814784 batch=16 steps=8000 trunc=8 ckpt=True
+compute {'arm': 'A', 'flavor': 'vanilla', 'L_test': 4, 'layer_passes_per_token': 12, 'mem_reads_per_token': 0, 'flops_per_token_approx': 104795136}
+{"step": 1, "loss": 6.407109260559082, "lr": 1e-05, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 0.0, "layer_passes": 16, "mem_reads": 0}
+{"step": 100, "loss": 5.522890567779541, "lr": 0.0005, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.545161616336895, "layer_passes": 6, "mem_reads": 0}
+{"step": 200, "loss": 5.510937690734863, "lr": 0.0004998063023206889, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.477322721563417, "layer_passes": 10, "mem_reads": 0}
+{"step": 300, "loss": 5.494218826293945, "lr": 0.0004992255155586004, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.520115232531954, "layer_passes": 10, "mem_reads": 0}
+{"step": 400, "loss": 5.499687671661377, "lr": 0.0004982585580569834, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.38964216757708, "layer_passes": 14, "mem_reads": 0}
+{"step": 500, "loss": 5.490390777587891, "lr": 0.0004969069587744016, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5658135629720857, "layer_passes": 8, "mem_reads": 0}
+{"step": 600, "loss": 5.489999771118164, "lr": 0.0004951728548671358, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4833068101319644, "layer_passes": 6, "mem_reads": 0}
+{"step": 700, "loss": 5.497578144073486, "lr": 0.0004930589883099004, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4065598846837166, "layer_passes": 16, "mem_reads": 0}
+{"step": 800, "loss": 5.492109298706055, "lr": 0.0004905687015602179, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.6080814995696464, "layer_passes": 14, "mem_reads": 0}
+{"step": 900, "loss": 5.484609603881836, "lr": 0.0004877059322733068, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4635013098625267, "layer_passes": 16, "mem_reads": 0}
+{"step": 1000, "loss": 5.500234603881836, "lr": 0.00048447520707583835, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5030223070139765, "layer_passes": 8, "mem_reads": 0}
+val {"step": 1000, "val_recall_14": 0.08875, "val_recall_58": 0.00445}
+{"step": 1100, "loss": 5.50320291519165, "lr": 0.0004808816344084106, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.31660186530072, "layer_passes": 16, "mem_reads": 0}
+{"step": 1200, "loss": 5.502187728881836, "lr": 0.0004769308964480532, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5130545369054684, "layer_passes": 14, "mem_reads": 0}
+{"step": 1300, "loss": 5.495312690734863, "lr": 0.0004726292401235373, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4816260458948483, "layer_passes": 12, "mem_reads": 0}
+{"step": 1400, "loss": 5.496640682220459, "lr": 0.00046798346723769775, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5396914755427367, "layer_passes": 10, "mem_reads": 0}
+{"step": 1500, "loss": 5.487421989440918, "lr": 0.00046300092371238423, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5178229525169, "layer_passes": 16, "mem_reads": 0}
+{"step": 1600, "loss": 5.504062652587891, "lr": 0.00045768948797304907, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5094407447146145, "layer_passes": 12, "mem_reads": 0}
+{"step": 1700, "loss": 5.481093883514404, "lr": 0.0004520575584913374, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.640941669900944, "layer_passes": 6, "mem_reads": 0}
+{"step": 1800, "loss": 5.496640682220459, "lr": 0.000446114040505377, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.6676883886717286, "layer_passes": 16, "mem_reads": 0}
+{"step": 1900, "loss": 5.488593578338623, "lr": 0.0004398683319387664, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.571211483829506, "layer_passes": 10, "mem_reads": 0}
+{"step": 2000, "loss": 5.483984470367432, "lr": 0.0004333303085405261, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5361223920237, "layer_passes": 14, "mem_reads": 0}
+val {"step": 2000, "val_recall_14": 0.9997, "val_recall_58": 0.0043}
+{"step": 2100, "loss": 5.501015663146973, "lr": 0.0004265103082695092, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4573143787542606, "layer_passes": 14, "mem_reads": 0}
+{"step": 2200, "loss": 5.487343788146973, "lr": 0.00041941911494796405, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5423811425337597, "layer_passes": 12, "mem_reads": 0}
+{"step": 2300, "loss": 5.486875057220459, "lr": 0.0004120679412100939, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.611474992554994, "layer_passes": 8, "mem_reads": 0}
+{"step": 2400, "loss": 5.479687690734863, "lr": 0.00040446841077257845, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.6254839808614596, "layer_passes": 16, "mem_reads": 0}
+{"step": 2500, "loss": 5.487812519073486, "lr": 0.00039663254005508784, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5755723384617197, "layer_passes": 12, "mem_reads": 0}
+{"step": 2600, "loss": 5.489687442779541, "lr": 0.00038857271917985353, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.478439946010298, "layer_passes": 8, "mem_reads": 0}
+{"step": 2700, "loss": 5.490390777587891, "lr": 0.00038030169238033844, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4279970314095456, "layer_passes": 10, "mem_reads": 0}
+{"step": 2800, "loss": 5.504453182220459, "lr": 0.00037183253784998406, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.430524341850611, "layer_passes": 16, "mem_reads": 0}
+{"step": 2900, "loss": 5.496874809265137, "lr": 0.00036317864706289846, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.696724543711256, "layer_passes": 16, "mem_reads": 0}
+{"step": 3000, "loss": 5.488593578338623, "lr": 0.0003543537035991835, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.6063163052708633, "layer_passes": 12, "mem_reads": 0}
+val {"step": 3000, "val_recall_14": 0.99985, "val_recall_58": 0.0041}
+{"step": 3100, "loss": 5.488437652587891, "lr": 0.0003453716615083819, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.321046142076852, "layer_passes": 16, "mem_reads": 0}
+{"step": 3200, "loss": 5.482890605926514, "lr": 0.00033624672324525666, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.635732839015836, "layer_passes": 6, "mem_reads": 0}
+{"step": 3300, "loss": 5.490468978881836, "lr": 0.0003269933172127906, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.557164175076664, "layer_passes": 16, "mem_reads": 0}
+{"step": 3400, "loss": 5.495859146118164, "lr": 0.00031762607494791636, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.477687908457239, "layer_passes": 10, "mem_reads": 0}
+{"step": 3500, "loss": 5.481015682220459, "lr": 0.00030815980798604793, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5449870496911235, "layer_passes": 10, "mem_reads": 0}
+{"step": 3600, "loss": 5.484765529632568, "lr": 0.0002986094844409999, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4942833493945695, "layer_passes": 10, "mem_reads": 0}
+{"step": 3700, "loss": 5.482812404632568, "lr": 0.0002889902053373218, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5312964522523003, "layer_passes": 8, "mem_reads": 0}
+{"step": 3800, "loss": 5.488749980926514, "lr": 0.00027931718073247516, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.304565371320506, "layer_passes": 16, "mem_reads": 0}
+{"step": 3900, "loss": 5.480703353881836, "lr": 0.00026960570566660584, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5974455802070024, "layer_passes": 12, "mem_reads": 0}
+{"step": 4000, "loss": 5.494765758514404, "lr": 0.00025987113597794213, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5483613321247898, "layer_passes": 12, "mem_reads": 0}
+val {"step": 4000, "val_recall_14": 1.0, "val_recall_58": 0.00435}
+{"step": 4100, "loss": 5.490781307220459, "lr": 0.0002501288640220578, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.537972344542691, "layer_passes": 8, "mem_reads": 0}
+{"step": 4200, "loss": 5.483828067779541, "lr": 0.00024039429433339417, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5106223112185013, "layer_passes": 16, "mem_reads": 0}
+{"step": 4300, "loss": 5.484921932220459, "lr": 0.00023068281926752495, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5281152869515466, "layer_passes": 12, "mem_reads": 0}
+{"step": 4400, "loss": 5.491015434265137, "lr": 0.0002210097946626783, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4604682736876904, "layer_passes": 14, "mem_reads": 0}
+{"step": 4500, "loss": 5.482656478881836, "lr": 0.00021139051555900024, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4206557859746574, "layer_passes": 16, "mem_reads": 0}
+{"step": 4600, "loss": 5.48562479019165, "lr": 0.00020184019201395208, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4724832766182856, "layer_passes": 12, "mem_reads": 0}
+{"step": 4700, "loss": 5.482031345367432, "lr": 0.00019237392505208373, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.542919686218728, "layer_passes": 8, "mem_reads": 0}
+{"step": 4800, "loss": 5.487734317779541, "lr": 0.0001830066827872094, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.542410731554288, "layer_passes": 14, "mem_reads": 0}
+{"step": 4900, "loss": 5.489999771118164, "lr": 0.00017375327675474343, "L": 6, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.3987461626285724, "layer_passes": 16, "mem_reads": 0}
+{"step": 5000, "loss": 5.48703145980835, "lr": 0.00016462833849161811, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5878406099372833, "layer_passes": 14, "mem_reads": 0}
+val {"step": 5000, "val_recall_14": 1.0, "val_recall_58": 0.00435}
+{"step": 5100, "loss": 5.490312576293945, "lr": 0.00015564629640081652, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.2876349660930195, "layer_passes": 10, "mem_reads": 0}
+{"step": 5200, "loss": 5.485312461853027, "lr": 0.00014682135293710169, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5502869526871534, "layer_passes": 12, "mem_reads": 0}
+{"step": 5300, "loss": 5.485547065734863, "lr": 0.00013816746215001609, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.520450074629979, "layer_passes": 6, "mem_reads": 0}
+{"step": 5400, "loss": 5.482421875, "lr": 0.0001296983076196616, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.614649046980758, "layer_passes": 8, "mem_reads": 0}
+{"step": 5500, "loss": 5.480937480926514, "lr": 0.0001214272808201465, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.575011055393432, "layer_passes": 6, "mem_reads": 0}
+{"step": 5600, "loss": 5.483437538146973, "lr": 0.00011336745994491211, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.3457242724753717, "layer_passes": 6, "mem_reads": 0}
+{"step": 5700, "loss": 5.479062557220459, "lr": 0.00010553158922742152, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5000582132484808, "layer_passes": 8, "mem_reads": 0}
+{"step": 5800, "loss": 5.481484413146973, "lr": 9.793205878990614e-05, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5964045489350895, "layer_passes": 10, "mem_reads": 0}
+{"step": 5900, "loss": 5.481249809265137, "lr": 9.058088505203596e-05, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5444931066591745, "layer_passes": 8, "mem_reads": 0}
+{"step": 6000, "loss": 5.486015796661377, "lr": 8.348969173049081e-05, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.6333293875498707, "layer_passes": 12, "mem_reads": 0}
+val {"step": 6000, "val_recall_14": 1.0, "val_recall_58": 0.00345}
+{"step": 6100, "loss": 5.481562614440918, "lr": 7.666969145947394e-05, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5070115539962834, "layer_passes": 8, "mem_reads": 0}
+{"step": 6200, "loss": 5.48171854019165, "lr": 7.01316680612336e-05, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.3352004808383917, "layer_passes": 10, "mem_reads": 0}
+{"step": 6300, "loss": 5.482656478881836, "lr": 6.388595949462305e-05, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.6852546199850034, "layer_passes": 6, "mem_reads": 0}
+{"step": 6400, "loss": 5.48367166519165, "lr": 5.794244150866263e-05, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4797696632455146, "layer_passes": 14, "mem_reads": 0}
+{"step": 6500, "loss": 5.480078220367432, "lr": 5.231051202695102e-05, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.3507987784419577, "layer_passes": 12, "mem_reads": 0}
+{"step": 6600, "loss": 5.481406211853027, "lr": 4.699907628761581e-05, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.3902630457832914, "layer_passes": 6, "mem_reads": 0}
+{"step": 6700, "loss": 5.481328010559082, "lr": 4.201653276230229e-05, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5696167799658416, "layer_passes": 8, "mem_reads": 0}
+{"step": 6800, "loss": 5.481093883514404, "lr": 3.737075987646274e-05, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4529610065305465, "layer_passes": 14, "mem_reads": 0}
+{"step": 6900, "loss": 5.480156421661377, "lr": 3.3069103551946794e-05, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5289036944396863, "layer_passes": 10, "mem_reads": 0}
+{"step": 7000, "loss": 5.479374885559082, "lr": 2.911836559158939e-05, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4695128153678714, "layer_passes": 14, "mem_reads": 0}
+val {"step": 7000, "val_recall_14": 1.0, "val_recall_58": 0.00385}
+{"step": 7100, "loss": 5.483359336853027, "lr": 2.5524792924161695e-05, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.427176499110882, "layer_passes": 12, "mem_reads": 0}
+{"step": 7200, "loss": 5.481249809265137, "lr": 2.2294067726693242e-05, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5452185504746705, "layer_passes": 6, "mem_reads": 0}
+{"step": 7300, "loss": 5.484296798706055, "lr": 1.9431298439781996e-05, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4742402596827073, "layer_passes": 10, "mem_reads": 0}
+{"step": 7400, "loss": 5.479531288146973, "lr": 1.6941011690099537e-05, "L": 1, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4838914632663274, "layer_passes": 6, "mem_reads": 0}
+{"step": 7500, "loss": 5.478984355926514, "lr": 1.482714513286416e-05, "L": 5, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.3157874432309398, "layer_passes": 14, "mem_reads": 0}
+{"step": 7600, "loss": 5.481093883514404, "lr": 1.3093041225598327e-05, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.6431457734211823, "layer_passes": 8, "mem_reads": 0}
+{"step": 7700, "loss": 5.48046875, "lr": 1.1741441943016515e-05, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.495735162163185, "layer_passes": 10, "mem_reads": 0}
+{"step": 7800, "loss": 5.482500076293945, "lr": 1.0774484441399522e-05, "L": 4, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.4624435929446458, "layer_passes": 12, "mem_reads": 0}
+{"step": 7900, "loss": 5.481328010559082, "lr": 1.019369767931105e-05, "L": 3, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.44500613887796, "layer_passes": 10, "mem_reads": 0}
+{"step": 8000, "loss": 5.481406211853027, "lr": 1e-05, "L": 2, "mem_grad_norm": 0.0, "slot_norm": 0.0, "usage_entropy": 0.0, "steps_per_sec": 3.5961753186225613, "layer_passes": 8, "mem_reads": 0}
+val {"step": 8000, "val_recall_14": 1.0, "val_recall_58": 0.0032}
+DONE arm=A recall_14=1.0000 recall_58=0.0043 minutes=38.1

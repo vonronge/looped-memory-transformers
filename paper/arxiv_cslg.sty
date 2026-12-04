@@ -1,0 +1,93 @@
+% Clean arXiv cs.LG / NeurIPS-inspired single-column academic preprint style
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{arxiv_cslg}[2026/12/01 v2 Clean arXiv cs.LG Preprint Style]
+
+\RequirePackage[letterpaper,top=0.95in,bottom=0.95in,left=1.0in,right=1.0in]{geometry}
+\RequirePackage{amsmath,amssymb,amsthm,mathtools}
+\RequirePackage{booktabs}
+\RequirePackage{multirow}
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+\RequirePackage{microtype}
+\RequirePackage{enumitem}
+\RequirePackage[numbers,sort&compress]{natbib}
+\RequirePackage{caption}
+\RequirePackage{fancyhdr}
+
+\definecolor{linkblue}{HTML}{005A9C}
+\definecolor{citegreen}{HTML}{006B54}
+\definecolor{rulecolor}{HTML}{1F2937}
+\definecolor{boxbg}{HTML}{F8FAFC}
+
+\RequirePackage[
+  colorlinks=true,
+  linkcolor=linkblue,
+  citecolor=citegreen,
+  urlcolor=linkblue,
+  pdfborder={0 0 0}
+]{hyperref}
+
+\captionsetup{
+  font=small,
+  labelfont=bf,
+  skip=5pt
+}
+
+\setlength{\parskip}{4.2pt plus 1pt minus 0.8pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+
+% Prevent orphan headings, clubs, and widow lines across page boundaries
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+% Ragged-right section headings (zero word hyphenation in titles, zero external package deps)
+\makeatletter
+\renewcommand\section{\@startsection {section}{1}{\z@}%
+  {-2.5ex \@plus -0.5ex \@minus -0.2ex}%
+  {1.1ex \@plus 0.2ex}%
+  {\normalfont\large\bfseries\raggedright}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {-1.9ex \@plus -0.4ex \@minus -0.2ex}%
+  {0.75ex \@plus 0.2ex}%
+  {\normalfont\normalsize\bfseries\raggedright}}
+\renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}%
+  {-1.4ex \@plus -0.3ex \@minus -0.1ex}%
+  {0.45ex \@plus 0.1ex}%
+  {\normalfont\small\bfseries\raggedright}}
+
+% Venue-neutral running headers
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\itshape \shorttitle}
+\fancyhead[R]{\footnotesize\itshape F.\ von R\"{o}nge}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\shorttitle}{Persistent Cross-Session Memory in Looped Transformers}
+
+% Custom maketitle in NeurIPS / arXiv preprint style
+\renewcommand{\maketitle}{%
+  \thispagestyle{plain}%
+  \begin{center}%
+    \rule{\textwidth}{1.6pt}\vspace{6pt}\\
+    {\LARGE\bfseries \@title \par}%
+    \vspace{6pt}%
+    \rule{\textwidth}{0.7pt}\vspace{10pt}\\
+    {\normalsize \@author \par}%
+    \vspace{4pt}%
+    {\small \@date \par}%
+  \end{center}%
+  \vspace{6pt}%
+}
+\makeatother
+
+% Theorem / Definition / Proposition environments
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+
+\apptocmd{\thebibliography}{\sloppy}{}{}
+
+\endinput

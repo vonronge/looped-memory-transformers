@@ -1,0 +1,402 @@
+{
+  "chance": 0.004166666666666667,
+  "n_attrs": 240,
+  "pair_stats": {
+    "n_episodes": 80,
+    "p_pair": 0.0032552083333333335,
+    "n_unique": 14099,
+    "expected_unique": 14106.435872956594,
+    "n_multi": 1740,
+    "expected_multi": 1739.730679738198,
+    "max_count": 4,
+    "chance_recall": 0.004166666666666667
+  },
+  "tiny": [
+    {
+      "arm": "A",
+      "tiny_ok": true,
+      "seconds": 0.8408041000366211
+    },
+    {
+      "arm": "B",
+      "tiny_ok": true,
+      "seconds": 0.4343867301940918
+    },
+    {
+      "arm": "C",
+      "tiny_ok": true,
+      "seconds": 0.1626594066619873
+    },
+    {
+      "arm": "D",
+      "tiny_ok": true,
+      "seconds": 0.2838144302368164
+    },
+    {
+      "arm": "REF",
+      "tiny_ok": true,
+      "seconds": 0.30802202224731445
+    },
+    {
+      "arm": "CA",
+      "tiny_ok": true,
+      "seconds": 0.41018080711364746
+    },
+    {
+      "arm": "CB",
+      "tiny_ok": true,
+      "seconds": 0.5064890384674072
+    },
+    {
+      "arm": "CC",
+      "tiny_ok": true,
+      "seconds": 0.273972749710083
+    },
+    {
+      "arm": "CD",
+      "tiny_ok": true,
+      "seconds": 0.4856874942779541
+    },
+    {
+      "arm": "CREF",
+      "tiny_ok": true,
+      "seconds": 0.5174736976623535
+    }
+  ],
+  "param_counts": {
+    "A": 25814784,
+    "B": 25865091,
+    "C": 25865091,
+    "D": 25865091,
+    "REF": 25865091,
+    "CA": 25813254,
+    "CB": 25723823,
+    "CC": 25723823,
+    "CD": 25723823,
+    "CREF": 25723823
+  },
+  "vram_probe": {
+    "batch_size": 16,
+    "trunc_sessions": 8,
+    "activation_checkpointing": true,
+    "peak_vram_gb": 5.122078895568848,
+    "probe_log": [
+      {
+        "arm": "B",
+        "batch": 1,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 1.205373764038086,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 1,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 1.3098106384277344,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 2,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 1.930518627166748,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 2,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 2.087280750274658,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 4,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 3.3785791397094727,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 4,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 3.672739028930664,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 6,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 4.84015417098999,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 6,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 5.259573459625244,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 8,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 6.302022933959961,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 8,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 6.846473693847656,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 10,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 7.763359546661377,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 10,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 8.433069705963135,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 12,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 9.225234031677246,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 12,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 10.026615142822266,
+        "ok": false
+      },
+      {
+        "arm": "REF",
+        "batch": 10,
+        "trunc": 8,
+        "ckpt": false,
+        "ok": false,
+        "oom": true
+      },
+      {
+        "arm": "REF",
+        "batch": 8,
+        "trunc": 8,
+        "ckpt": false,
+        "ok": false,
+        "oom": true
+      },
+      {
+        "arm": "REF",
+        "batch": 6,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 8.550048351287842,
+        "ok": true
+      },
+      {
+        "arm": "CREF",
+        "batch": 6,
+        "trunc": 8,
+        "ckpt": false,
+        "peak_gb": 10.324697971343994,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 1,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 0.41765880584716797,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 1,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 0.40504932403564453,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 2,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 0.5301933288574219,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 2,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 0.5232415199279785,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 4,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 0.809849739074707,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 4,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 0.7887425422668457,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 6,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 1.089491367340088,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 6,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 1.0542588233947754,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 8,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 1.3691473007202148,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 8,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 1.3197593688964844,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 10,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 1.6487278938293457,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 10,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 1.5852298736572266,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 12,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 1.9283866882324219,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 12,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 1.8507332801818848,
+        "ok": true
+      },
+      {
+        "arm": "B",
+        "batch": 16,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 2.4876842498779297,
+        "ok": true
+      },
+      {
+        "arm": "CB",
+        "batch": 16,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 2.3817501068115234,
+        "ok": true
+      },
+      {
+        "arm": "REF",
+        "batch": 16,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 4.582481861114502,
+        "ok": true
+      },
+      {
+        "arm": "CREF",
+        "batch": 16,
+        "trunc": 8,
+        "ckpt": true,
+        "peak_gb": 5.122078895568848,
+        "ok": true
+      }
+    ]
+  },
+  "steps_per_sec": {
+    "A": 2.846822974924796,
+    "B": 1.9021171499516116,
+    "C": 2.460610162451663,
+    "D": 1.9978281425506315,
+    "REF": 1.1856921584096933,
+    "CA": 1.957655657116773,
+    "CB": 1.6082900049758537,
+    "CC": 2.3861081001948645,
+    "CD": 1.6642861507621276,
+    "CREF": 0.9445624373799818
+  },
+  "locked": {
+    "batch_size": 16,
+    "n_steps": 8000,
+    "trunc_sessions": 8,
+    "activation_checkpointing": true,
+    "steps_per_sec_b": 1.9021171499516116,
+    "peak_vram_gb": 5.122078895568848,
+    "estimated_hours": 35.34532816498368,
+    "param_count": 25865091,
+    "steps_per_sec_cb": 1.6082900049758537,
+    "d_ff": 4096,
+    "d_ff_choc": 3648,
+    "d_model": 384,
+    "n_slots": 1024
+  },
+  "replay_check": true
+}

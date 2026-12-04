@@ -1,0 +1,359 @@
+\documentclass[10pt]{article}
+\usepackage{arxiv_cslg}
+
+\title{Persistent Cross-Session Memory\\
+in Looped Transformers: Offline Sleep Consolidation,\\
+Kanerva Sparsity, and Shortcut-Free Evaluation}
+
+\author{%
+  \textbf{Frederick von R\"{o}nge}\\
+  Independent Researcher, New Brunswick, Canada\\
+  {\small \href{https://orcid.org/0009-0001-5768-2140}{ORCID: 0009-0001-5768-2140} $\cdot$ \url{https://frederick.vonronge.com}}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Looped transformers reuse shared parameters across iterative latent passes, offering a natural mechanism for reading and writing fixed-size external memory across disjoint context windows. Evaluating persistent cross-session memory, however, is surprisingly fragile even on controlled symbolic benchmarks. Auditing $67$ trained checkpoints across $25.8\text{M}$- and $83.7\text{M}$-parameter models on a $512$-token, $8$-session symbolic associative-recall benchmark ($100$ facts per episode), we uncover two zero-binding shortcuts that inflate apparent cross-session accuracy while storing zero entity-attribute bindings: (1) in $1$-hop recall, deterministic stride-$4$ query ordering paired with active late-session memory writes allows sparse memory models to act as position-indexed tape recorders, collapsing from $54.6\%$--$100.0\%$ to $0.5\%$--$2.1\%$ when query order is randomized; and (2) in cross-session $2$-hop composition, unordered attribute-bag memorization paired with causal teacher-forced answer elimination yields exact zero-binding Bayes ceilings of $4.54\%$ (static multiset mode), $5.57\%$ (within-session elimination under frozen late writes), and $11.39\%$ (cross-session elimination under active late writes). Pairing randomized query ordering with a causal-prefix-free cross-session entity-swap control ($\text{recall}_{58,\text{xswap}}$), we investigate \emph{offline sleep consolidation} \citep{lee2026sleep}: during online wake phases, the model processes sessions in a single core pass ($L_{\text{wake}}=1$); after each fact-bearing session, before transient context is wiped, it executes $N \in \{1, 2, 4, 8\}$ input-free consolidation loops over permanent memory. Comparing parameter-matched $25.8\text{M}$ dense softmax memory (\texttt{Sleep-B}) and multi-head straight-through top-$k$ Kanerva sparse memory (\texttt{Sleep-CB}, $16\times$ smaller persistent state), we observe a sharp inverted-U sleep dose-response. At $N=1$ (single-loop control), \texttt{Sleep-CB} groks on only $1/3$ seeds ($36.54\%$ mean; $[4.79\%, 4.82\%, 100.00\%]$). At $N=2$ and $N=4$, all $3/3$ seeds consolidate ($100.00\%$ and $99.99\%$ held-out recall; $0.44\%$ cross-session entity-swapped, $100.00\%$ Batch-$1$ survival across three subsequent $25$-fact batches), using $1.84\text{ GB}$ peak VRAM, $27.2\%$ fewer episode-weighted FLOPs/token, and $51.1\%$ fewer wake query FLOPs/token than online $4$-loop reference architectures, whereas $N=8$ collapses ($0/3$ grokked; $1.98\%$ mean). Finally, in a single-seed exploratory $2$-hop curriculum, increasing pure readout depth from $L=1$ to $L=2$ nearly doubles shortcut-free cross-session recall symmetrically across forward ($15.15\% \to 30.84\%$) and reverse ($15.30\% \to 28.02\%$) temporal chain orders.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Autoregressive transformers bind observations strictly within an active key-value (KV) cache; once a segment leaves the context window, any episode-specific fact not encoded into static weights is lost. Bridging transient in-context attention and persistent state without unbounded KV growth requires a fixed-capacity external memory that survives complete context resets \citep{graves2014neural,graves2016hybrid,bulatov2022recurrent,bricken2023sparse}. Weight-tied looped transformers \citep{dehghani2019universal,giannou2023looped,saunshi2025reasoning}, which apply a shared core iteratively across $L$ latent steps, provide an appealing substrate for persistent memory: iterative passes can either compose multi-hop lookups during readout or refine new representations before committing them to permanent slots.
+
+Developing and evaluating cross-session memory in looped transformers exposes two fundamental obstacles. The first is \emph{methodological}: synthetic multi-session benchmarks are vulnerable to subtle statistical and state-mutation shortcuts \citep{geirhos2020shortcut} that mimic associative recall while storing zero key-value bindings. Across our initial campaign of $26$ locked $25.8\text{M}$-parameter baselines and $83.7\text{M}$-parameter scaled models, sparse associative memory arms reached $54.6\%$ to $100.0\%$ cross-session accuracy. Yet when we permuted queried entity tokens at test time while holding target attributes fixed, those $100.0\%$-accurate models still scored $100.0\%$: they had exploited a deterministic stride-$4$ query schedule combined with late-session memory writes acting as a session counter, while simultaneously suffering from a pre-loop write-wiring bug that starved the looped core of memory-write gradients. An independent zero-binding shortcut emerged in cross-session $2$-hop recall, where models converged to repeatable $4.5\%$--$5.4\%$ (frozen late writes) and $9.6\%$--$11.1\%$ (unfrozen late writes) plateaus by memorizing an unordered bag of episode attributes and crossing off teacher-forced answers.
+
+The second obstacle is \emph{dynamical}: coupling online query latency to multi-pass memory writing forces every query-only session to pay multi-loop inference costs, while consolidating sequential fact batches into a fixed-size slot table induces severe retroactive interference \citep{mccloskey1989catastrophic,kirkpatrick2017overcoming} and seed-fragile grokking \citep{power2022grokking}. Inspired by Complementary Learning Systems theory \citep{mcclelland1995complementary} and recent work on offline recurrence in language models \citep{lee2026sleep}, we decouple fast online wake inference ($L_{\text{wake}}=1$) from input-free offline sleep consolidation ($N \in \{1, 2, 4, 8\}$ loops executed after each fact-bearing session before wiping transient context). Crucially, language-modeling loss is applied exclusively to wake predictions; sleep loops receive gradients solely through the permanent memory states read in later sessions.
+
+Our study makes three concrete contributions on a controlled $512$-token multi-session symbolic benchmark:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Formal Shortcut Taxonomy and 67-Checkpoint Forensic Audit (Sections~\ref{sec:benchmark} and \ref{sec:audit}):} We formalize stride-$4$ tape-recorder indexing in $1$-hop recall (Proposition~\ref{prop:tape}) and derive exact multinomial dynamic-programming Bayes ceilings for unordered attribute-bag elimination in $2$-hop recall across static ($4.54\%$), frozen-write in-session teacher-forced ($5.57\%$), and active-write cross-session ($11.39\%$) regimes (Proposition~\ref{prop:bag}). Re-evaluating all $67$ pre-fix checkpoints under randomized query ordering collapses online looped $1$-hop arms from $54.6\%$--$100.0\%$ to $0.5\%$--$6.1\%$, motivating our causal-prefix-free cross-session entity-swap control ($\text{recall}_{58,\text{xswap}}$).
+  \item \textbf{Offline Sleep Consolidation in Dense vs.\ Kanerva Sparse Memory (Sections~\ref{sec:arch} and \ref{sec:sleep_results}):} Evaluating parameter-matched $25.8\text{M}$ dense Hopfield-softmax (\texttt{Sleep-B}) and multi-head straight-through top-$2$ Kanerva sparse (\texttt{Sleep-CB}, $16\times$ smaller persistent state) models across $N \in \{1, 2, 4, 8\}$ sleep loops and three seeds ($16{,}000$ steps), we find a sharp inverted-U consolidation plateau:
+  \begin{itemize}[leftmargin=14pt,itemsep=1pt,topsep=1pt]
+    \item \emph{Consistent $3/3$-seed consolidation at $N \in \{2, 4\}$:} Whereas the matched $16{,}000$-step single-loop control ($N=1$) groks on only $1/3$ seeds for \texttt{Sleep-CB} ($[4.79\%, 4.82\%, 100.00\%]$), all $3/3$ seeds consolidate at $N=2$ ($100.00\%$ mean; $[99.998\%, 100.00\%, 100.00\%]$) and $N=4$ ($99.99\%$ mean; $[99.98\%, 100.00\%, 100.00\%]$; $6/6$ seeds across $N \in \{2,4\}$, $\text{xswap}=0.44\%$, $100.00\%$ Batch-$1$ survival after three subsequent batches), at $1.84\text{ GB}$ peak VRAM, $27.2\%$ lower episode FLOPs/token, and $51.1\%$ lower wake query FLOPs/token than an online $4$-loop reference.
+    \item \emph{Retroactive interference vs.\ over-consolidation boundary:} Dense \texttt{Sleep-B} groks on $1/3, 2/3, 1/3$ seeds across $N=1, 2, 4$ ($53.06\%$ mean at $N=2$) but suffers progressive softmax overwrite decay ($66.4\% \to 52.6\%$ Batch-$1$ survival). At $N=8$ ($32$ unrolled writes/episode), both architectures fail to consolidate ($0/3$ grokked; $1.98\%$ mean on \texttt{Sleep-CB}, $7.21\%$ on \texttt{Sleep-B}) due to severe gradient instability and episode-bag local minima.
+  \end{itemize}
+  \item \textbf{Exploratory Cross-Session 2-Hop Readout Study (Section~\ref{sec:multihop}):} Diagnosing why scratch $2$-hop training stalls at the $4.54\%$--$5.57\%$ attribute-bag saddle point, we show on a single-seed $3$-stage curriculum (dense arm \texttt{B}, seed $0$) with $L$-invariant early writes that pure test-time readout looping doubles recall from $15.22\%$ ($L=1$) to $29.43\%$ ($L=2$; $\text{xswap}=2.32\%$) symmetrically across forward ($15.15\% \to 30.84\%$) and reverse ($15.30\% \to 28.02\%$) chain orders.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Looped Transformers and Iterative Latent Depth.}
+Weight-tied depth recurrence originated in Universal Transformers \citep{dehghani2019universal} and enables looped transformers to emulate iterative algorithms \citep{giannou2023looped} and latent multi-step reasoning \citep{saunshi2025reasoning}. Concurrent work on Mixture-of-Loops Transformers \citep{zhu2026molt} optimizes within-context pretraining and decoding latency by reusing transient KV caches across loops. We study an orthogonal regime: transient KV caches, convolutional buffers, and positional states are destroyed at every session boundary, forcing all cross-session persistence through a fixed-slot external memory.
+
+\paragraph{Differentiable Slot Memory, Hopfield Lookup, and Sparse Distributed Memory.}
+External neural memories span Neural Turing Machines \citep{graves2014neural}, usage-tracked Differentiable Neural Computers \citep{graves2016hybrid}, and Recurrent Memory Transformers \citep{bulatov2022recurrent}. Dense softmax slot lookup implements continuous modern Hopfield retrieval \citep{ramsauer2021hopfield}, which suffers from superposition interference and catastrophic forgetting as sequential batches overwrite shared slots \citep{mccloskey1989catastrophic,kirkpatrick2017overcoming}. Classical Sparse Distributed Memory (SDM) \citep{kanerva1988sparse} and continual-learning SDM formulations \citep{bricken2023sparse} bound interference by activating only a sparse top-$k$ subset of addresses, while product-key memories \citep{lample2019large} scale static feed-forward lookup tables. Our Chocolate architecture pairs token-local sparse tables with a persistent multi-head straight-through \citep{bengio2013estimating} top-$2$ Kanerva slot memory, combined with short causal convolutions that resolve rotary-embedding associative induction bottlenecks \citep{su2024roformer,arora2024zoology}.
+
+\paragraph{Offline Sleep Consolidation, Grokking, and Shortcut Learning.}
+Complementary Learning Systems theory posits that offline replay consolidates fast episodic traces without catastrophic interference \citep{mcclelland1995complementary}. Most closely related to our work, \citet{lee2026sleep} introduce offline recurrence (``sleep'') to amortize online inference compute and mitigate proactive interference in language models. In algorithmic sequence tasks, neural memory circuits often exhibit sharp, seed-dependent grokking phase transitions \citep{power2022grokking} and preferentially exploit low-complexity positional or distributional shortcuts when available \citep{geirhos2020shortcut}. We bridge these threads by proving exact zero-binding shortcut bounds and mapping the multi-seed sleep consolidation curve under strict anti-shortcut falsification.
+
+\section{Multi-Session Symbolic Benchmark and Anti-Shortcut Protocol}
+\label{sec:benchmark}
+
+\subsection{Procedural World and Session Structure}
+We construct a procedural symbolic benchmark with vocabulary $|\mathcal{V}| = 512$, partitioned into $16$ control tokens (\texttt{PAD}, \texttt{BOS}, \texttt{EOS}, \texttt{FACT}, \texttt{QUERY}, \texttt{ANSWER}, plus $10$ reserved control IDs), $N_{\text{ent}} = 256$ entity tokens $\mathcal{E} = \{16, \dots, 271\}$, and $N_{\text{attr}} = 240$ attribute tokens $\mathcal{A} = \{272, \dots, 511\}$ (uniform random guessing $= 1/240 = 0.4167\%$). Train, validation ($200$ episodes), and held-out test ($500$ episodes) splits draw from disjoint deterministic episode RNG seeds (\texttt{10001}, \texttt{10002}, \texttt{10003}) so specific entity-attribute pairings repeat across episodes only at the $1/240$ chance rate.
+
+\paragraph{1-Hop Cross-Session Recall.}
+Each episode samples $N_{\text{facts}} = 100$ distinct entities without replacement from $\mathcal{E}$ ($9.8\%$ slot load relative to $S = 1{,}024$ memory slots) and assigns each an i.i.d.\ uniform attribute $a_i \sim \text{Unif}(\mathcal{A})$ \emph{with replacement}, partitioned into four \emph{early fact-bearing sessions} ($S_1, \dots, S_4$, $25$ facts/session). Session $S_s$ ($s \in \{1,\dots,4\}$) begins with \texttt{BOS} (with no session-index token), presents $25$ triplets [\texttt{FACT}, $e$, $a$], follows them in the same session with $25$ shuffled in-session verification queries [\texttt{QUERY}, $e$, \texttt{ANSWER}, $a$], and ends with \texttt{EOS} ($T_{\text{early}} = 1 + 25 \times 3 + 25 \times 4 + 1 = 177$ tokens; note each fact appears both in its \texttt{FACT} triplet and its in-session \texttt{QUERY/ANSWER} check before session end). At every session boundary, all KV caches, convolution states, and token positions reset to zero; only fixed-size permanent memory $(\mathbf{K}_{\text{mem}}, \mathbf{V}_{\text{mem}}, \mathbf{u})$ persists. Sessions $S_5, \dots, S_8$ are \emph{fact-free late recall sessions} ($T_{\text{late}} = 1 + 25 \times 4 + 1 = 102$ tokens): the $100$ episode facts are randomly permuted into four disjoint $25$-query sessions ($50{,}000$ test queries across $500$ episodes). Cross-entropy loss and exact-match accuracy are scored strictly on the attribute token following \texttt{ANSWER}. We track wake accuracy ($\text{recall}_{14}$), cross-session recall ($\text{recall}_{58}$), old-fact recall ($\text{old\_facts}_{58}$ over $S_1$--$S_3$ facts), and progressive read-only Batch-$1$ survival (probing the $25$ $S_1$ facts without state mutation immediately after $S_1, S_2, S_3, S_4$, i.e., $+0, +1, +2, +3$ intervening batches).
+
+\paragraph{Cross-Session 2-Hop Composition.}
+Each $2$-hop episode samples $50$ disjoint chains $e_{\text{src}}^{(i)} \to e_{\text{mid}}^{(i)} \to a^{(i)}$ using $100$ distinct entities ($50$ sources, $50$ intermediates in $\mathcal{E}$) and $50$ i.i.d.\ target attributes $a^{(i)} \sim \text{Unif}(\mathcal{A})$. Hop-$1$ [\texttt{FACT}, $e_{\text{src}}^{(i)}$, $e_{\text{mid}}^{(i)}$] (whose in-session verification query predicts entity $e_{\text{mid}}^{(i)} \in \mathcal{E}$) and Hop-$2$ [\texttt{FACT}, $e_{\text{mid}}^{(i)}$, $a^{(i)}$] are placed in strictly different early sessions ($s_1 \neq s_2$, balanced $50/50$ between forward $s_1 < s_2$ and reverse $s_1 > s_2$, $25$ facts/session) so within-session attention can never join both hops. Fact-free late sessions $S_5$--$S_8$ freeze memory writes (\texttt{write=False}) and ask $100$ pure $2$-hop queries [\texttt{QUERY}, $e_{\text{src}}^{(i)}$, \texttt{ANSWER}, $a^{(i)}$] ($a^{(i)} \in \mathcal{A}$, chance $= 1/240$), formed by two independent random permutations of the $50$ chains partitioned into disjoint $25$-query halves $(S_5, S_6)$ and $(S_7, S_8)$ (replacing a pre-fix $50$-query $[13, 13, 12, 12]$ schedule).
+
+\subsection{Analytical Shortcut Characterization and Falsification Controls}
+
+\begin{proposition}[Stride-4 Question-Order Tape Shortcut]
+\label{prop:tape}
+Suppose $1$-hop late queries are dealt deterministically without shuffling via \textup{\texttt{late\_qs[}}$i \bmod 4$\textup{\texttt{].append(presented[}}$i$\textup{\texttt{])}} for $i \in \{0, \dots, 99\}$. Then query slot $k \in \{0,\dots,24\}$ of late session $S_{4+r}$ ($r \in \{1,\dots,4\}$) always requests attribute $a_{4k + r - 1}$, which arrived at deterministic $0$-indexed token offset $t(k, r) = 3 + 3\big((4k + r - 1) \bmod 25\big)$ inside early session $S_{\lfloor (4k + r - 1)/25 \rfloor + 1}$. Any model storing $a_i$ indexed by presentation coordinate $(s, t)$ rather than entity $e_i$ and incrementing a session counter $r$ via active late-session writes achieves $\mathrm{recall}_{58} = 100\%$ with zero dependence on the queried entity token.
+\end{proposition}
+
+Proposition~\ref{prop:tape} implies two falsifiable signatures on a session-counter model: permuting queried entities leaves accuracy unchanged ($\text{recall}_{58,\text{shuf}} = \text{recall}_{58}$), and disabling late writes at test time leaves $S_5$ ($r=1$) at $100\%$ while collapsing $S_6$--$S_8$ to chance ($\approx 25\%$ average). Note that if a model is \emph{trained} on unshuffled stride-$4$ queries with late writes already frozen, zero-context modal guessing over $\{a_{4k},\dots,a_{4k+3}\}$ yields $25.62\%$, while causal teacher forcing on slot $k=0$ reveals $a_{r-1}$ at $0$-indexed token $4$ for all subsequent queries $k \ge 1$, uniquely disambiguating $r \in \{1,2,3,4\}$ on $(239/240)(238/240)(237/240) = 97.52\%$ of episodes; hence shuffling query order during training is mandatory.
+
+\begin{proposition}[Multinomial Attribute-Bag Elimination Ceilings]
+\label{prop:bag}
+Let $c_m(a)$ denote the multiplicity of attribute $a \in \{1,\dots,M\}$ ($M = N_{\mathrm{attr}} = 240$) among $m$ remaining targets from an episode's $K$ i.i.d.\ draws $a^{(i)} \sim \mathrm{Unif}(\{1,\dots,M\})$. For an entity-blind model that ignores queried entities entirely and stores only the unordered episode attribute multiset ($K = 50$ in $2$-hop; $K = 100$ in $1$-hop), exact multinomial dynamic programming gives three sharp zero-binding Bayes ceilings:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Context-free static multiset mode:} Always outputting a modal episode attribute $\arg\max_a c_K(a)$ achieves expected accuracy
+  \begin{equation}
+    \mathcal{C}_{\mathrm{static}}(K, M) = \frac{1}{K}\,\mathbb{E}\!\left[\max_{a \in \{1,\dots,M\}} c_K(a)\right] = \mathbf{4.54\%} \quad (K=50,\; M=240),
+  \end{equation}
+  representing $10.90\times$ uniform chance ($3.10\%$ for $1$-hop $K=100$).
+  \item \textbf{Frozen late writes (\texttt{write=False}) under within-session causal teacher forcing:} Because parallel next-token evaluation exposes the preceding $j \in \{0,\dots,Q-1\}$ ground-truth answers inside each $Q$-query late session without mutating permanent memory, crossing off in-session answers raises the zero-binding ceiling for $Q=25$ ($K=50$) to
+  \begin{equation}
+    \mathcal{C}_{\mathrm{in\text{-}sess}}(50, 25, 240) = \frac{1}{25}\sum_{m=26}^{50} \frac{1}{m}\,\mathbb{E}\!\left[\max_{a} c_m(a)\right] = \mathbf{5.57\%},
+  \end{equation}
+  compared with $4.96\%$ on the pre-fix $Q \in \{13,12\}$ schedule and $3.33\%$ for $1$-hop ($K=100, Q=25$).
+  \item \textbf{Active late writes (\texttt{write=True}) across a $50$-query pass:} Crossing off teacher-forced answers across sessions in permanent memory over a full $50$-chain permutation yields
+  \begin{equation}
+    \mathcal{C}_{\mathrm{elim}}(50, 240) = \frac{1}{50}\sum_{m=1}^{50} \frac{1}{m}\,\mathbb{E}\!\left[\max_{a} c_m(a)\right] = \mathbf{11.39\%} \quad (27.34\times\text{ chance}),
+  \end{equation}
+  climbing monotonically across a single $50$-query pass ($S_5 \to S_8$ pre-fix, or separately within each $(S_5,S_6)$ and $(S_7,S_8)$ $50$-query half post-fix).
+\end{enumerate}
+\end{proposition}
+
+\paragraph{Anti-Shortcut Evaluation Protocol and Cross-Session Entity Swap.}
+We enforce three permanent safeguards: (1) episode-seeded random shuffling of late queries in both training and evaluation (verified across $1{,}000$ episodes by unit test); (2) frozen permanent-memory writes during $S_5$--$S_8$ (\texttt{write=False}); and (3) explicit entity-permutation falsification. Standard within-session cyclic shifting ($\text{roll}(-1)$, denoted $\text{recall}_{58,\text{shuf}}$) shifts $e_q \mapsto e_{(q+1)\bmod 25}$ inside a session, which leaves $24/25 = 96\%$ of true target entities present five tokens earlier in the causal self-attention prefix. To eliminate even multi-loop causal-prefix peeking, we additionally evaluate \emph{disjoint cross-session entity swap} ($\text{recall}_{58,\text{xswap}}$), swapping the $25$ queried entities between disjoint halves $S_5 \leftrightarrow S_6$ and $S_7 \leftrightarrow S_8$ so \emph{zero} true target entities appear anywhere in the session's context. Because independent attributes collide at rate $1/240 \approx 0.42\%$ ($0.44\%$ empirical on the $500$-episode test split under $\text{xswap}$, $0.40\%$ under $\text{roll}$, within $0.5\sigma$ binomial sampling variation), a faithful $100\%$-accurate memory yields raw difference $\Delta_{\text{bound}} = \text{recall}_{58} - \text{recall}_{58,\text{xswap}} = +99.56\%$ and per-seed chance-adjusted entity-bound recall $\hat{p}_{\text{bound}} = (\text{recall}_{58} - \text{recall}_{58,\text{xswap}})/(1 - \text{recall}_{58,\text{xswap}}) = 100.00\%$.
+
+\section{Architecture and Offline Sleep Consolidation}
+\label{sec:arch}
+
+\subsection{Looped Transformer Backbone and Dense vs.\ Kanerva Sparse Memory}
+All primary models use a weight-tied transformer backbone of hidden dimension $d = 384$ and $6$ attention heads ($d_{\text{head}} = 64$), comprising $N_{\text{pre}} = 2$ prelude blocks, $N_{\text{core}} = 2$ shared loop-core blocks, and $N_{\text{coda}} = 2$ coda blocks. To enable sharp $2$-token associative induction under RoPE \citep{su2024roformer,arora2024zoology}, every self-attention block applies a residual strictly causal depthwise 1D convolution of width $k=3$ ($\mathbf{x}_{\text{in}} = \mathbf{x} + \text{Conv1D}_{\text{dw}}^{(k=3)}(\mathbf{x})$, left-padded by two zeros and zeroed at \texttt{PAD}, with zero cross-session state) prior to $(Q, K, V)$ projection.
+
+We compare two parameter-matched flavors ($\approx 25.8\text{M}$ parameters, matched within $0.55\%$ at $S = 1{,}024$ slots):
+\begin{itemize}[leftmargin=18pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Vanilla ($25.87\text{M}$ params, $d_{\text{ff}} = 4{,}096$, $3.00\text{ MiB}$ FP32 persistent state):} Pre-norm GELU blocks paired with continuous dense Hopfield-softmax \texttt{PermanentMemory} \citep{ramsauer2021hopfield,graves2016hybrid} over $S = 1{,}024$ slots ($\mathbf{K}_{\text{mem}}, \mathbf{V}_{\text{mem}} \in \mathbb{R}^{1{,}024 \times 384}$, unit-norm episode-static learned keys $\mathbf{K}_{\text{mem}} = \mathbf{K}_0$ and Gaussian initial values $\sigma = 0.01$). Reads and writes apply dense causal $k=3$ convolutions (\texttt{Conv1d}($d, d, 3$)) before temperature-clamped FP32 softmax ($\tau \in [1, 60]$, initialized at $16$):
+  \begin{equation}
+    \text{MemRead}(\mathbf{H})_t = \mathbf{h}_t + \mathbf{W}_o \Big(\text{softmax}\!\big(\tau \hat{\mathbf{q}}_t \hat{\mathbf{K}}_{\text{mem}}^\top\big)\mathbf{V}_{\text{mem}}\Big), \qquad
+    \mathbf{V}_{\text{mem}}^{\text{new}} = \text{LN}\!\Big((1 - \mathbf{e}) \odot \mathbf{V}_{\text{mem}} + \mathbf{\Delta}\Big),
+  \end{equation}
+  where $\mathbf{\Delta} = \mathbf{A}^\top \text{LN}_w(\text{Conv}_v(\mathbf{X}_w))$ aggregates token-gated values ($g_t^{\text{tok}} \in (0,1)$), $\mathbf{e} = \tanh(\mathbf{m}) \odot \sigma(\mathbf{W}_g [\mathbf{V}_{\text{mem}}; \mathbf{\Delta}] + b_g)$ ($b_g = -2$) is a mass-scaled erase gate, and outer $\text{LN}$ is parameter-free per-slot layer normalization.\footnote{Pre-fix Vanilla runs enabled a write-only usage deflection ($-\alpha u_s$) on static keys; because reads omitted this offset, read/write slots drifted apart over multi-loop sleep. All post-fix dense sleep runs disable usage deflection.}
+  \item \textbf{Chocolate ($25.72\text{M}$ params, $d_{\text{ff}} = 3{,}648$, $192\text{ KiB}$ FP32 persistent state):} Adds a token-local sparse lookup table inside each block (\texttt{InLLMSparseAssocTable}: $4$ heads, $256$ entries, top-$8$ straight-through routing) and replaces dense external memory with a \textbf{Multi-Head Kanerva \texttt{SparseAssociativeMemory}} \citep{kanerva1988sparse,bricken2023sparse}. The $S = 1{,}024$ slots are partitioned into $H = 16$ subspaces of $S_h = 64$ slots with value dimension $d_v = d / H = 24$ ($\mathbf{K}_{\text{mem}}, \mathbf{V}_{\text{mem}} \in \mathbb{R}^{16 \times 64 \times 24}$, yielding a \textbf{$16\times$ smaller cross-session state tensor} than Vanilla). Each head uses per-head write gating $g_{t,h}^{\text{tok}} \in (0,1)$, $\tau \in [1, 50]$ (init $8$), and straight-through top-$k$ ($k=2$) softmax routing \citep{bengio2013estimating}:
+  \begin{equation}
+    \mathbf{w}_{\text{ST}}(\mathbf{s}) = \text{scatter}\!\left(\mathbf{0},\, \mathcal{I}_k(\mathbf{s}),\, \text{softmax}(\mathbf{s}_{\mathcal{I}_k})\right) + \big(\text{softmax}(\mathbf{s}) - \text{sg}[\text{softmax}(\mathbf{s})]\big),
+  \end{equation}
+  updating only $2/64 = 3.1\%$ of slots per head in the forward pass while preserving dense softmax gradients in the backward pass. Subspace partitioning reduces slot-addressing MACs by $16\times$ and total \texttt{MemRead} FLOPs by $2.15\times$ ($1.28\text{M}$ vs.\ $2.75\text{M}$ FLOPs/tok, evaluated via dense \texttt{einsum}).
+\end{itemize}
+
+Control arms in the locked $8{,}000$-step suite are \textbf{A / CA} (looped, no external memory), \textbf{B / CB} (looped $L_{\text{train}} \sim \text{Unif}\{1,\dots,6\}$, $L_{\text{test}}=4$, single end-of-session write; note all pre-fix locked baselines wrote from pre-loop $\mathbf{X}_0 + \mathbf{H}_{\text{pre}}$, imparting zero write gradient to the looped core prior to our audit fix), \textbf{C / CC} (non-looped $6$-block pass interleaved with $4$ memory reads), \textbf{D / CD} (same as B / CB with memory reset every session), and \textbf{REF / CREF} (keeping $S_1$--$S_4$ facts in context).
+
+\subsection{Wake-Sleep Phase Separation (\texttt{Sleep-B} and \texttt{Sleep-CB})}
+In an online $L=4$ looped model, every session executes $2 + 2L + 2 = 12$ block passes ($4$ memory reads). In \texttt{Sleep-B} and \texttt{Sleep-CB}, we decouple low-latency wake inference from offline consolidation \citep{lee2026sleep}:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Wake phase ($L_{\text{wake}} = 1$, all sessions $S_1$--$S_8$):} Embeddings $\mathbf{X}_0$ traverse the prelude ($2$ blocks), one memory read, one shared-core pass ($2$ blocks) yielding $\mathbf{H}_{\text{wake}}$, and the coda ($2$ blocks) to emit logits $\mathbf{Z}_{\text{wake}}$ ($6$ block passes, $1$ memory read). Supervised loss $\mathcal{L}_{\text{wake}}$ is computed strictly on $\mathbf{Z}_{\text{wake}}$.
+  \item \textbf{Offline sleep phase ($N \in \{1, 2, 4, 8\}$ loops, fact sessions $S_1$--$S_4$ only):} Triggered when a session contains \texttt{FACT} tokens, before clearing context and with zero new external input, the model sets $\mathbf{H}^{(0)} = \mathbf{H}_{\text{wake}}$ and executes exact $N$ offline consolidation loops ($n = 1, \dots, N$):
+  \begin{align}
+    \tilde{\mathbf{H}}^{(n)} &= \text{MemRead}\!\left(\mathbf{H}^{(n-1)}, \mathbf{K}_{\text{mem}}, \mathbf{V}_{\text{mem}}^{(n-1)}\right), \qquad
+    \mathbf{H}^{(n)} = \text{Core}\!\left(\tilde{\mathbf{H}}^{(n)}\right), \\
+    \mathbf{V}_{\text{mem}}^{(n)} &= \text{MemWrite}\!\left(\mathbf{X}_0 + \mathbf{H}^{(n)}, \mathbf{K}_{\text{mem}}, \mathbf{V}_{\text{mem}}^{(n-1)}\right),
+  \end{align}
+  yielding $6 + 2N$ block passes, $1 + N$ memory reads, and $N$ memory writes per early session. Setting $N=1$ provides the matched $16{,}000$-step post-fix single-write control; for $N \ge 2$, subsequent sleep loops read $\mathbf{V}_{\text{mem}}^{(n-1)}$ to detect slot collisions across the session's $177$-token (\texttt{FACT} + in-session \texttt{QA}) context and repair under-written bindings before context is wiped.
+  \item \textbf{Training protocol:} Transient states clear immediately after loop $N$, and $S_5$--$S_8$ execute wake-only ($0$ writes). All post-fix sleep models train for $16{,}000$ steps unrolled across all $8$ sessions with per-session activation checkpointing (batch size $16$, \texttt{bf16} backbone with \texttt{fp32} memory operations, \texttt{AdamW} weight decay $0.01$ excluding norms/biases/initial slots, $100$-step linear warmup, cosine LR $5\times 10^{-4} \to 10^{-5}$, grad clip $1.0$), evaluating the final step-$16{,}000$ checkpoint across all $500$ held-out test episodes.
+\end{enumerate}
+
+\begin{table}[ht!]
+\centering
+\caption{Exact parameter counts, persistent FP32 state size ($K_{\text{mem}} + V_{\text{mem}}$), block passes per token (query-only wake $T_{\text{late}}=102$ / fact+sleep $T_{\text{early}}=177$), floating-point operations per token ($1\text{ MAC} = 2\text{ FLOPs}$: query-only wake and token-weighted full-episode average over $4 \times 177 + 4 \times 102 = 1{,}116$ tokens), and measured steady-state $1$-hop training peak VRAM (batch size $16$, $8$-session unroll, activation checkpointing). Online $L=4$ ($L_{\text{train}} \in \{1,\dots,6\}$ max-$L=6$ VRAM in parentheses) and non-looped \texttt{C}/\texttt{CC} rows serve as architectural compute references.}
+\label{tab:compute}
+\small
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+\toprule
+\textbf{Architecture} & \textbf{Memory, State} & \textbf{Params} & \textbf{Pass Q/F} & \textbf{Wr.} & \textbf{Wake} & \textbf{Ep.\ FLOPs} ($\Delta$) & \textbf{VRAM (GB)} \\
+\midrule
+Online \texttt{B} ($L{=}4$ ref) & Dense, 3.00 MiB & 25.87M & 12 / 12 & 1 & 103.0M & 108.7M (ref) & 2.09 (2.50) \\
+Online \texttt{C} (4-read ref) & Dense, 3.00 MiB & 25.87M & 6 / 6 & 1 & 57.2M & 62.5M ($-$42.5\%) & 1.67 \\
+\texttt{Sleep-B} ($N{=}1$ ctrl) & Dense, 3.00 MiB & 25.87M & 6 / 8 & 1 & 48.9M & 65.8M ($-$39.5\%) & 1.64 \\
+\texttt{Sleep-B} ($N{=}2$) & Dense, 3.00 MiB & 25.87M & 6 / 10 & 2 & 48.9M & 82.2M ($-$24.4\%) & 2.08 \\
+\texttt{Sleep-B} ($N{=}4$) & Dense, 3.00 MiB & 25.87M & 6 / 14 & 4 & 48.9M & 115.1M (+5.9\%) & 2.96 \\
+\texttt{Sleep-B} ($N{=}8$) & Dense, 3.00 MiB & 25.87M & 6 / 22 & 8 & 48.9M & 180.7M (+66.3\%) & 4.71 \\
+\midrule
+Online \texttt{CB} ($L{=}4$ ref) & Kanerva, 192 KiB & 25.72M & 12 / 12 & 1 & 100.6M & 103.2M (ref) & 2.07 (2.59) \\
+Online \texttt{CC} (4-read ref) & Kanerva, 192 KiB & 25.72M & 6 / 6 & 1 & 53.1M & 55.3M ($-$46.4\%) & 1.47 \\
+\texttt{Sleep-CB} ($N{=}1$ ctrl) & Kanerva, 192 KiB & 25.72M & 6 / 8 & 1 & 49.2M & 62.4M ($-$39.5\%) & 1.50 \\
+\textbf{\texttt{Sleep-CB}} ($N{=}2$) & \textbf{Kanerva, 192 KiB} & \textbf{25.72M} & \textbf{6 / 10} & \textbf{2} & \textbf{49.2M} & \textbf{75.2M (}$-$\textbf{27.2\%)} & \textbf{1.84} \\
+\textbf{\texttt{Sleep-CB}} ($N{=}4$) & \textbf{Kanerva, 192 KiB} & \textbf{25.72M} & \textbf{6 / 14} & \textbf{4} & \textbf{49.2M} & \textbf{100.8M (}$-$\textbf{2.4\%)} & \textbf{2.53} \\
+\texttt{Sleep-CB} ($N{=}8$) & Kanerva, 192 KiB & 25.72M & 6 / 22 & 8 & 49.2M & 151.9M (+47.1\%) & 3.91 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:compute} details exact FLOP and memory footprints: \texttt{Sleep-CB} at $N=2$ cuts token-weighted episode FLOPs by $27.2\%$ ($75.2\text{M}$ vs.\ $103.2\text{M}$) and query-only wake inference FLOPs by $51.1\%$ ($49.2\text{M}$ vs.\ $100.6\text{M}$) relative to online $L=4$ \texttt{CB}, while requiring $1.84\text{ GB}$ peak training VRAM and $192\text{ KiB}$ of persistent memory state.
+
+\section{Experiments and Results}
+\label{sec:results}
+
+\subsection{Forensic Audit of 67 Pre-Fix Checkpoints}
+\label{sec:audit}
+
+Prior to post-fix training, we re-evaluated all $67$ saved checkpoints on disk ($26$ locked $8{,}000$-step baselines trained at cosine LR $5\times 10^{-4} \to 10^{-5}$ with $100$-step warmup, pre-loop $\mathbf{X}_0 + \mathbf{H}_{\text{pre}}$ writes, and active late writes; $4$ scaled $83.7\text{M}$ $1$-hop runs; $13$ $2$-hop runs comprising $3$ scaled $83.7\text{M}$ and $10$ $25.8\text{M}$ checkpoints, $6$ of which already froze late writes; and $24$ pre-fix $16{,}000$-step sleep runs that executed $N - 1 \in \{0, 1, 3, 7\}$ extra offline loops with \texttt{usage\_deflect=True} on \texttt{Sleep-B}) on the $500$-episode shuffled-query test split under each checkpoint's trained forward graph. Table~\ref{tab:audit} and Figure~\ref{fig:audit} summarize the audit.
+
+\begin{table}[ht!]
+\centering
+\caption{Forensic re-evaluation of pre-fix checkpoints on the $500$-episode shuffled-query test split (chance $= 0.42\%$). Pre-fix online arms (\texttt{B}, \texttt{C}, \texttt{CB}, \texttt{CC}) used $8{,}000$ steps, pre-loop writes, and active late writes; pre-fix Sleep arms used $16{,}000$ steps and $N - 1$ extra offline loops. All $16$ leak-control runs (\texttt{A}, \texttt{CA}, \texttt{D}, \texttt{CD}) across all suites scored $0.34\%$--$0.46\%$.}
+\label{tab:audit}
+\small
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcrrrrl@{}}
+\toprule
+\textbf{Pre-Fix Suite \& Arm} & $n$ & \textbf{Pre-Fix} & \textbf{Shuffled [Min--Max]} & \textbf{Shuf} & \textbf{Bound} $\Delta$ & \textbf{Diagnostic Mechanism} \\
+\midrule
+Locked 8k \texttt{A} / \texttt{D} (ctrl) & 3 ea. & 0.43\% & 0.45\% [0.45--0.45] & 0.45\% & +0.00\% & Zero-leak floor \\
+Locked 8k \texttt{B} (dense loop) & 3 & 58.35\% & 6.09\% [1.40--11.78] & 1.64\% & +4.45\% & Pre-loop write + bias \\
+Locked 8k \texttt{C} (dense 4-read) & 3 & 69.27\% & 23.55\% [1.92--63.77] & 1.27\% & +22.28\% & 1/3 partial binding \\
+Locked 8k \texttt{CB} (sparse loop) & 3 & 54.62\% & 2.11\% [1.38--3.42] & 2.10\% & +0.01\% & Stride-4 tape shortcut \\
+Locked 8k \texttt{CC} (sparse 4-read) & 3 & 100.00\% & 1.42\% [1.42--1.43] & 1.43\% & 0.00\% & Stride-4 tape shortcut \\
+Scaled 84M 1-hop \texttt{CB} & 1 & 100.00\% & 0.85\% [single seed] & 0.87\% & $-$0.02\% & Stride-4 tape shortcut \\
+\midrule
+Pre-fix \texttt{Sleep-B} ($N{=}2$, 1 lp) & 3 & 85.92\% & 14.06\% [4.41--27.93] & 1.27\% & +12.79\% & Slot/entity + deflect \\
+Pre-fix \texttt{Sleep-CB} ($N{=}1$, 0 lp) & 3 & 98.39\% & 36.71\% [4.23--98.76] & 1.06\% & +35.65\% & 1/3 escaped shortcut \\
+Pre-fix \texttt{Sleep-CB} ($N{=}2$, 1 lp) & 3 & 97.03\% & 6.35\% [4.37--9.86] & 1.35\% & +5.00\% & 0/3 escaped shortcut \\
+Pre-fix \texttt{Sleep-CB} ($N{=}4$, 3 lp) & 3 & 98.15\% & 36.51\% [4.34--99.76] & 1.01\% & +35.50\% & 1/3 escaped shortcut \\
+Pre-fix \texttt{Sleep-CB} ($N{=}8$, 7 lp) & 3 & 98.55\% & 36.99\% [5.44--99.96] & 1.03\% & +35.96\% & 1/3 escaped shortcut \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[ht!]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_shortcut_audit.pdf}
+\caption{\textbf{Zero-binding shortcuts vs.\ clean post-fix evaluation.} \textbf{(a)} Pre-fix stride-$4$ accuracy (gray) vs.\ post-fix shuffled-query re-evaluation (vermilion) across pre-fix checkpoints, contrasted against post-fix trained \texttt{Sleep-CB} at $N=1$ ($36.5\%$, $1/3$ seeds) and $N=2$ ($100.0\%$, $3/3$ seeds). \textbf{(b)} Exact Proposition~\ref{prop:bag} $2$-hop multinomial Bayes bounds ($N_{\text{attr}}=240$, green) against observed zero-binding $2$-hop plateaus (vermilion): scratch \texttt{CB} ($4.46\%$) matches static mode ($4.54\%$), frozen-write \texttt{CC} ($5.43\%$) approaches the $25$-query in-session elimination ceiling ($5.57\%$), and unfrozen $83.7\text{M}$ \texttt{CB} ($10.60\%$) approaches the $50$-query cross-session elimination ceiling ($11.39\%$).}
+\label{fig:audit}
+\end{figure}
+
+Three findings emerge. First, every seed of online sparse \texttt{CC} ($100.00\% \to 1.42\%$), online \texttt{CB} ($54.62\% \to 2.11\%$), and $83.7\text{M}$ \texttt{CB} ($100.00\% \to 0.85\%$) exhibited $\Delta_{\text{bound}} \approx 0.00\%$, confirming Proposition~\ref{prop:tape}, whereas non-looped dense \texttt{C} ($23.55\%$; seed $1$ at $63.77\%$) and in-context ceiling \texttt{REF} ($68.70\%$) retained partial entity binding. Second, in $2$-hop composition (Figure~\ref{fig:audit}b), unbridged runs matched all three analytical regimes of Proposition~\ref{prop:bag} with $0.00\%$ entity binding: frozen-write scratch \texttt{CB} ($4.46\%$) and \texttt{B} ($4.56\%$) hit the $4.54\%$ static mode, frozen-write $4$-read \texttt{CC} reached $5.43\%$ ($\text{shuf}=5.47\%$, exploiting within-session teacher-forced elimination up to the $5.57\%$ ceiling), and unfrozen $25.8\text{M}$/\,$83.7\text{M}$ pilots reached $9.62\%$--$11.12\%$ (below the $11.39\%$ active-write ceiling). Third, $3$ of $12$ pre-fix \texttt{Sleep-CB} checkpoints spontaneously abandoned positional indexing ($\text{shuf}=0.41\%$, shuffled recall $98.76\%$--$99.96\%$), motivating our clean post-fix consolidation suite.
+
+\subsection{Post-Fix Offline Sleep Consolidation}
+\label{sec:sleep_results}
+
+We next trained the $24$-run post-fix consolidation matrix ($2$ flavors $\times$ $4$ sleep depths $N \in \{1, 2, 4, 8\}$ $\times$ $3$ seeds, $16{,}000$ steps each), incorporating episode-shuffled late queries, exact $N$ offline sleep loops, \texttt{usage\_deflect=False}, and post-loop writes ($\mathbf{X}_0 + \mathbf{H}^{(n)}$). Twenty-three runs completed all $16{,}000$ steps; the $24$th run (\texttt{Sleep-CB} $N=8$ seed $2$) was interrupted at step $11{,}400/16{,}000$ (validation runs every $1{,}000$ steps), and its saved step-$11{,}000$ checkpoint is evaluated directly on the identical $500$-episode held-out test set ($1.34\%$ recall, $\text{xswap}=1.34\%$). Because seed-level grokking is strongly bimodal (seeds either stall near the $0.42\%$--$3.33\%$ episode-bag regime or grok to $71\%$--$100\%$, making Gaussian $\text{mean} \pm \text{std}$ intervals cross $<0\%$), Table~\ref{tab:sleep_v2} reports the grokked seed count ($k/3$), 3-seed mean, and explicit sorted per-seed test accuracies alongside Figure~\ref{fig:sleep_main}.
+
+\begin{table}[ht!]
+\centering
+\caption{Post-fix offline sleep consolidation on $500$ held-out test episodes ($50{,}000$ late queries/run; $N{=}1$ is the single-write control; $2{,}000$-resample episode-bootstrap $95\%$ CI half-widths $\le 0.41\%$ per seed; wake $\text{recall}_{14} \ge 99.998\%$ on all $24$ runs; uniform chance $= 0.42\%$). \emph{X-Sw} swaps queried entities across disjoint late sessions ($S_5 \leftrightarrow S_6, S_7 \leftrightarrow S_8$; within-session $\text{roll}(-1)$ is $0.40\%$ on grokked \texttt{Sleep-CB}), and $\hat{p}_{\mathrm{bound}}$ is the 3-seed mean of per-seed chance-adjusted entity-bound recall. $^{\dagger}$Includes step-$11{,}000$ checkpoint for seed $2$ ($1.34\%$ test; completed seeds $0,1$ mean $= 2.29\%$; $3.91\text{ GB}$ VRAM from completed seeds $0,1$).}
+\label{tab:sleep_v2}
+\small
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcrrlrrrr@{}}
+\toprule
+\textbf{Arm} & \textbf{Grok} & \textbf{Mean} & \textbf{X-Sw} & \textbf{Seeds (\%)} & $\hat{p}_{\mathrm{bound}}$ & \textbf{Old} & \textbf{B1} ($0{\to}3$) & \textbf{GB} \\
+\midrule
+\texttt{Sleep-B} $N{=}1$ & 1/3 & 24.21\% & 0.71\% & [0.68, 0.69, 71.25] & 23.67\% & 24.18\% & 32.1$\to$24.0\% & 1.64 \\
+\texttt{Sleep-B} $N{=}2$ & 2/3 & 53.06\% & 0.62\% & [3.47, 72.40, 83.30] & 52.80\% & 52.94\% & 66.4$\to$52.6\% & 2.08 \\
+\texttt{Sleep-B} $N{=}4$ & 1/3 & 32.79\% & 1.21\% & [1.21, 2.64, 94.52] & 31.74\% & 32.76\% & 34.1$\to$32.6\% & 2.96 \\
+\texttt{Sleep-B} $N{=}8$ & 0/3 & 7.21\% & 1.04\% & [0.65, 1.12, 19.86] & 6.25\% & 7.05\% & 12.6$\to$7.1\% & 4.71 \\
+\midrule
+\texttt{Sleep-CB} $N{=}1$ & 1/3 & 36.54\% & 1.82\% & [4.79, 4.82, 100.00] & 34.90\% & 36.49\% & 50.4$\to$36.8\% & 1.50 \\
+\textbf{\texttt{Sleep-CB}} $N{=}2$ & \textbf{3/3} & \textbf{100.00\%} & \textbf{0.44\%} & \textbf{[100.00, 100.00, 100.00]} & \textbf{100.00\%} & \textbf{100.00\%} & \textbf{100.0}$\to$\textbf{100.0\%} & \textbf{1.84} \\
+\textbf{\texttt{Sleep-CB}} $N{=}4$ & \textbf{3/3} & \textbf{99.99\%} & \textbf{0.44\%} & \textbf{[99.98, 100.00, 100.00]} & \textbf{99.99\%} & \textbf{99.99\%} & \textbf{100.0}$\to$\textbf{100.0\%} & \textbf{2.53} \\
+\texttt{Sleep-CB} $N{=}8^{\dagger}$ & 0/3 & 1.98\% & 1.98\% & [1.32, 1.34$^{\dagger}$, 3.26] & 0.00\% & 1.97\% & 6.8$\to$2.1\% & 3.91 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[ht!]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_sleep_and_survival.pdf}
+\caption{\textbf{Offline sleep consolidation and retroactive interference.} \textbf{(a)} Held-out recall ($\text{recall}_{58}$) across offline sleep loops $N \in \{1, 2, 4, 8\}$; hollow markers denote individual seeds and lines show $3$-seed means above the $3.33\%$ $1$-hop episode-bag ceiling (shaded). \textbf{(b)} Progressive read-only recall of the $25$ Batch-$1$ facts after $+0, +1, +2, +3$ subsequent $25$-fact batches are consolidated (exact unshifted coordinates).}
+\label{fig:sleep_main}
+\end{figure}
+
+\paragraph{Consistent Consolidation Across the $N \in \{2, 4\}$ Plateau vs.\ $N=1$ Seed Instability.}
+At $N=1$ (matched $16{,}000$-step post-fix single-write control), \texttt{Sleep-CB} consolidates on $1/3$ seeds ($100.00\%$ on seed $2$, whereas seeds $0$ and $1$ stall at $4.82\%$ and $4.79\%$ with $\text{xswap} = 2.48\%$--$2.55\%$, mixing weak entity addressing with the $3.33\%$ $1$-hop episode-bag prior). Increasing offline sleep to $N=2$ or $N=4$ yields $3/3$ consolidated seeds in both settings ($6/6$ combined across the $N \in \{2,4\}$ plateau; $50{,}000/50{,}000$ exact test hits on seeds $0$ and $2$ and $49{,}999/50{,}000 = 99.998\%$ on seed $1$ at $N=2$, and $99.98\%$--$100.00\%$ at $N=4$), with disjoint cross-session entity swap at $0.44\%$ ($\hat{p}_{\text{bound}} = 99.99\%$--$100.00\%$). Mechanistically, at $N=1$ the write $\mathbf{V}_{\text{mem}}^{(1)}$ never inspects the post-write slot state of the current session's $25$ facts; at $N \ge 2$, loop $2$ reads $\mathbf{V}_{\text{mem}}^{(1)}$ back through \texttt{Core}, enabling collision detection and corrective re-writing before context reset.
+
+\paragraph{Eliminating Retroactive Interference vs.\ Dense Softmax Decay.}
+Figure~\ref{fig:sleep_main}b tracks the $25$ Batch-$1$ facts as $75$ newer facts arrive across $S_2$--$S_4$. Dense \texttt{Sleep-B} exhibits high seed variance ($1/3, 2/3, 1/3$ grokked across $N=1, 2, 4$, peaking on seed $0$ at $94.52\%$ for $N=4$ and averaging $53.06\%$ at $N=2$) and suffers steady retroactive interference under softmax superposition ($98.1\% \to 93.5\% \to 88.5\% \to 83.0\%$ Batch-$1$ survival on $N=2$ seed $0$). By contrast, top-$2$ Kanerva routing in \texttt{Sleep-CB} ($N=2$) preserves $100.00\% \to 100.00\% \to 100.00\% \to 100.00\%$ across all three seeds ($100.00\% \to 99.99\%$ 3-seed mean at $N=4$) while storing a $16\times$ smaller memory state.
+
+\paragraph{Telemetry of the $N=8$ Over-Consolidation Collapse.}
+At $N=8$ ($4 \times 8 = 32$ sequential parameter-free \texttt{LayerNorm} slot writes per episode without loop-step embeddings; note \texttt{LayerNorm} rescales unaddressed $\sigma=0.01$ noise slots to unit variance, pinning slot norm at $\sqrt{24} = 4.90$ in \texttt{Sleep-CB}), training logs reveal two distinct failure dynamics rather than uniform gradient vanishing. In \texttt{Sleep-CB} $N=8$, seeds $1$ and $2$ stalled at uniform loss ($5.47 \approx \ln 240 = 5.48$) with collapsed memory-write gradient norm ($\|\nabla_{\text{mem}}\| \approx 0.0085$), while seed $0$ dropped to loss $4.29$ and converged to the exact zero-binding $1$-hop $100$-attribute bag ceiling ($3.26\%$ test recall, $\text{xswap}=3.26\%$, Proposition~\ref{prop:bag}). Conversely, in dense \texttt{Sleep-B} $N=8$, seed $0$ remained collapsed until step $9{,}400$, then broke out amidst severe gradient spikes ($\|\nabla_{\text{mem}}\|$ up to $35.29$) and climbed to $19.86\%$ test recall just as cosine LR decayed to its $10^{-5}$ floor, indicating that deep un-anchored sleep delays grokking past the $16{,}000$-step horizon while destabilizing optimization.
+
+\subsection{Exploratory Study: Cross-Session 2-Hop Readout}
+\label{sec:multihop}
+
+Can latent readout loops compose two facts stored in different past sessions ($e_{\text{src}} \to e_{\text{mid}}$ in session $s_1$ and $e_{\text{mid}} \to a$ in session $s_2$, $s_1 \neq s_2$)? Table~\ref{tab:multihop} and Figure~\ref{fig:multihop} report all $2$-hop diagnostic arms, noting upfront that the successful $3$-stage curriculum was executed on a single exploratory seed (dense arm \texttt{B}, seed $0$).
+
+\begin{table}[ht!]
+\centering
+\caption{Cross-session $2$-hop progression across $500$ held-out test episodes ($100$ shuffled queries/episode, all rows evaluated with frozen late writes, chance $= 0.42\%$). Scratch pilots (\texttt{CD}, \texttt{B}, \texttt{CC}, \texttt{CB}) used memory-aware prelude writes and loop-step embeddings (pre-fix unfrozen \texttt{B} scored $10.70\%$); warm-started stages initialized from $8{,}000$-step $1$-hop \texttt{B} or \texttt{CB} checkpoints (where early writes $X_0 + H_{\text{pre}}$ are strictly invariant to readout $L$). Non-looped \texttt{CC} and reset \texttt{CD} evaluate at fixed pass depth (shown under $L{=}4$). \emph{Ctrl} reports within-session \texttt{roll} on diagnostic rows and disjoint cross-session \texttt{xswap} ($^{\ddagger}$) at $L{=}2$ on Stage $3$ ($2.23\%$ roll / $2.27\%$ xswap / $+27.05\%$ vs.\ roll at $L{=}4$).}
+\label{tab:multihop}
+\small
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule
+\textbf{2-Hop Arm (Seed 0)} & \textbf{Regime} & $L{=}1$ & $L{=}2$ & $L{=}4$ & $L{=}6$ & $L{=}8$ & \textbf{Ctrl} & \textbf{Bound} $\Delta$ \\
+\midrule
+Leak Control (\texttt{CD}) & 3k reset ctrl & -- & -- & 0.41\% & -- & -- & 0.41\% & +0.01\% \\
+Unfrozen Pilot (\texttt{B}) & 10k scratch & 4.51\% & 4.64\% & 4.56\% & 4.66\% & 4.62\% & 4.60\% & $-$0.04\% \\
+Frozen 4-Read (\texttt{CC}) & 10k non-loop & -- & -- & 5.43\% & -- & -- & 5.47\% & $-$0.03\% \\
+Scratch Bridge (\texttt{CB}) & 10k + aux 1h & 3.79\% & 4.37\% & 4.46\% & 4.40\% & 4.31\% & 4.43\% & +0.03\% \\
+Warm Bridge (\texttt{CB}) & 12k warm + aux & 4.76\% & 4.80\% & 4.80\% & 4.77\% & 4.72\% & 4.80\% & 0.00\% \\
+Stage 2 Bridge (\texttt{B}) & 20k warm + aux & 0.86\% & 11.09\% & 10.02\% & 9.54\% & 7.63\% & 0.91\% & +9.11\% \\
+\textbf{Stage 3 Pure (\texttt{B})} & \textbf{24k pure 2-hop} & \textbf{15.22\%} & \textbf{29.43\%} & \textbf{29.28\%} & \textbf{29.39\%} & \textbf{29.25\%} & \textbf{2.32\%}$^{\ddagger}$ & \textbf{+27.11\%} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[ht!]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_multihop_lsweep.pdf}
+\caption{\textbf{Pure test-time readout loop sweep on cross-session 2-hop (dense arm \texttt{B}, seed 0).} \textbf{(a)} Recall across readout depth $L \in \{1, 2, 4, 6, 8\}$ (early writes $X_0 + H_{\text{pre}}$ are identical across all $L$) alongside per-$L$ cross-session entity swap (\texttt{xswap}: $2.96\%$ at $L=1$, $2.27\%$--$2.32\%$ at $L \ge 2$). \textbf{(b)} Stratifying Stage $3$ accuracy over $25{,}000$ forward ($s_1 < s_2$) and $25{,}000$ reverse ($s_1 > s_2$) test queries shows identical $L=1$ recall ($15.15\%$ vs.\ $15.30\%$) and symmetric $L=2$ doubling ($30.84\%$ vs.\ $28.02\%$).}
+\label{fig:multihop}
+\end{figure}
+
+\paragraph{Cold-Start Saddle Point and Symmetric Two-Pass Readout.}
+Scratch $2$-hop training stalled at $4.46\%$--$5.43\%$ ($\Delta_{\text{bound}} \approx 0.00\%$) across all architectures, and warm-starting from pre-fix $1$-hop \texttt{CB} ($0.01\%$ entity bound) likewise failed ($4.80\%$), because third-order $2$-hop gradients vanish before $1$-hop read/write circuits exist while the first-order attribute-bag gradient immediately pulls weights into the Proposition~\ref{prop:bag} basin. Warm-starting from partially entity-bound $1$-hop \texttt{B} (seed $0$) with a disjoint auxiliary training mix ($30$ $2$-hop + $10$ Hop-$1$ + $10$ Hop-$2$ queries/episode, Stage $2$) yielded $88.4\%$ Hop-$1$ readout and a $12.9\times$ readout jump from $L=1$ ($0.86\%$) to $L=2$ ($11.09\%$), while dropping the conflicting [\texttt{QUERY}, $e_{\text{src}}$, \texttt{ANSWER}] Hop-$1$ prompt in Stage $3$ ($20\text{k} \to 24\text{k}$) lifted pure $2$-hop recall to $29.43\%$ at $L=2$ ($\text{xswap}=2.32\%$, $+27.11\%$ entity-bound; $29.28\%$ at $L=4$). Because Stage $3$ writes pre-loop $\mathbf{X}_0 + \mathbf{H}_{\text{pre}}$ without reading permanent memory during early writes, write-time hop joining is impossible in either temporal order; stratifying all $50{,}000$ test queries confirms identical $L=1$ superposition recall on forward ($15.15\%$) and reverse ($15.30\%$) chains, followed by symmetric two-pass readout gains at $L=2$ ($30.84\%$ forward, $28.02\%$ reverse; Figure~\ref{fig:multihop}b).
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\paragraph{Synergy of Wake-Sleep Separation and Kanerva Sparsity.}
+Our experiments separate two distinct failure modes of persistent slot memory: \emph{within-batch encoding collisions} and \emph{cross-batch retroactive interference} \citep{mccloskey1989catastrophic,kanerva1988sparse}. Offline sleep ($N \in \{2,4\}$) resolves within-batch collisions by letting the weight-tied core read back and repair its own writes before transient context is wiped, while preserving $L_{\text{wake}}=1$ online query latency ($2\times$ fewer wake passes). Multi-head top-$2$ Kanerva addressing resolves cross-batch interference, sustaining $100.00\%$ Batch-$1$ survival at $16\times$ smaller state size ($192\text{ KiB}$ vs.\ $3.00\text{ MiB}$) than dense Hopfield-softmax memory.
+
+\paragraph{Limitations.}
+Four boundaries scope our conclusions: (1) \emph{Controlled symbolic domain:} all runs use a $512$-token discrete world at $9.8\%$ slot load ($100$ facts across $1{,}024$ static-key slots), where early sessions include both \texttt{FACT} triplets and teacher-forced in-session \texttt{QA} checks and sleep triggers on explicit \texttt{FACT} tokens; scaling learned key updates and unmarked natural-language sleep triggers to higher slot loads is essential future work; (2) \emph{Online post-fix controls and seed count:} while \texttt{Sleep-CB} $N=1$ provides a clean $16{,}000$-step post-fix single-write control ($1/3$ vs.\ $6/6$ consolidated across $N \in \{2,4\}$), online $8{,}000$-step baselines were trained pre-fix with pre-loop writes, and $n=3$ seeds per cell limits statistical power on high-variance dense \texttt{Sleep-B}; (3) \emph{Deep sleep instability at $N=8$:} un-anchored $32$-write chains suffer \texttt{LayerNorm} noise amplification and gradient spikes, motivating loop-step embeddings or truncated write backpropagation; and (4) \emph{Single-seed 2-hop curriculum:} multi-seed $2$-hop consolidation pairing relation-typed query tokens with \texttt{Sleep-CB} ($N=2$, $L_{\text{wake}}=2$) remains open.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Trustworthy evaluation of persistent neural memory requires falsifying positional and elimination shortcuts via randomized query schedules and causal-prefix-free entity-swap controls. On our shortcut-free multi-session benchmark, pairing a looped transformer with $192\text{ KiB}$ multi-head Kanerva sparse memory and $N \in \{2, 4\}$ offline sleep loops (\texttt{Sleep-CB}) achieves $99.99\%$--$100.00\%$ cross-session recall and $100.00\%$ old-fact survival across all $6/6$ seeds while halving online query passes and cutting episode FLOPs/token by $27.2\%$ relative to online $4$-loop recurrence.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\newpage
+\appendix
+\section{Complete Per-Seed Results and Reproducibility Provenance}
+\label{app:per_seed}
+
+Table~\ref{tab:per_seed} reports all $24$ post-fix consolidation runs on the $500$-episode held-out test split (\texttt{TEST\_GEN\_SEED = 10003}, $50{,}000$ late queries/run; in-context wake accuracy $\text{recall}_{14}$ rounds to $100.00\%$ across all $24$ runs, specifically $49{,}999/50{,}000 = 99.998\%$ on \texttt{Sleep-B} $N{=}8$ seed $0$, \texttt{Sleep-CB} $N{=}1$ seed $0$, and \texttt{Sleep-CB} $N{=}4$ seed $1$, and $50{,}000/50{,}000$ on the remaining $21$ runs). In the accompanying open-source repository (\url{https://github.com/vonronge/looped-memory-transformers}), pre-fix locked $8{,}000$-step baselines reside in \texttt{runs/*\_seed*} (trained with \texttt{AdamW} cosine LR $5\times 10^{-4} \to 10^{-5}$, $100$-step linear warmup), pre-fix sleep checkpoints in \texttt{runs/sleep/*}, $2$-hop progression stages in \texttt{runs/multihop\_*} (\texttt{pilot}, \texttt{v3}, \texttt{v3\_2stage}, \texttt{v3\_2stage\_20k}, \texttt{v3\_3stage}), and post-fix sleep runs in \texttt{runs/sleep\_v2/*} ($16{,}000$ steps, cosine LR $5\times 10^{-4} \to 10^{-5}$, $100$-step linear warmup, batch size $16$, gradient clip $1.0$, weight decay $0.01$). All $29$ unit tests (\texttt{tests/test\_*.py}), deterministic verification script (\texttt{verify\_paper\_metrics.py}), and vector figure generator (\texttt{generate\_figures.py}) ship with the codebase.
+
+\begin{table}[h!]
+\centering
+\caption{Complete per-seed held-out test metrics across all $24$ post-fix consolidation runs ($500$ test episodes; wake $\text{recall}_{14} \ge 99.998\%$ on every run; \emph{Bound} $\Delta$ equals $\text{Test S5--S8} - \text{X-Swap}$). $^{\dagger}$Interrupted at step $11{,}400/16{,}000$; saved step-$11{,}000$ checkpoint evaluated on the $500$-episode held-out test split (\texttt{n/a} indicates peak training VRAM was not logged prior to step-$16{,}000$ completion).}
+\label{tab:per_seed}
+\small
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+\textbf{Architecture} & $N$ & \textbf{Seed} & \textbf{Test S5--S8} & \textbf{Roll Shuf} & \textbf{X-Swap} & \textbf{Bound} $\Delta$ & \textbf{Old S1--S3} & \textbf{B1} (${+}0{\to}{+}3$) \\
+\midrule
+\texttt{Sleep-B} (1.64 GB) & 1 & 0 & 71.25\% & 0.67\% & 0.72\% & +70.53\% & 71.18\% & 94.78 $\to$ 70.58\% \\
+\texttt{Sleep-B} (1.64 GB) & 1 & 1 & 0.69\% & 0.72\% & 0.71\% & $-$0.03\% & 0.69\% & 0.80 $\to$ 0.67\% \\
+\texttt{Sleep-B} (1.64 GB) & 1 & 2 & 0.68\% & 0.67\% & 0.68\% & 0.00\% & 0.67\% & 0.70 $\to$ 0.60\% \\
+\cmidrule{1-9}
+\texttt{Sleep-B} (2.08 GB) & 2 & 0 & 83.30\% & 0.64\% & 0.66\% & +82.65\% & 83.30\% & 98.10 $\to$ 83.03\% \\
+\texttt{Sleep-B} (2.08 GB) & 2 & 1 & 3.47\% & 0.49\% & 0.49\% & +2.98\% & 3.43\% & 3.73 $\to$ 3.47\% \\
+\texttt{Sleep-B} (2.08 GB) & 2 & 2 & 72.40\% & 0.74\% & 0.70\% & +71.70\% & 72.10\% & 97.42 $\to$ 71.38\% \\
+\cmidrule{1-9}
+\texttt{Sleep-B} (2.96 GB) & 4 & 0 & 94.52\% & 0.52\% & 0.51\% & +94.02\% & 94.48\% & 86.88 $\to$ 93.80\% \\
+\texttt{Sleep-B} (2.96 GB) & 4 & 1 & 1.21\% & 0.45\% & 0.46\% & +0.75\% & 1.22\% & 1.36 $\to$ 1.25\% \\
+\texttt{Sleep-B} (2.96 GB) & 4 & 2 & 2.64\% & 2.65\% & 2.67\% & $-$0.03\% & 2.58\% & 14.14 $\to$ 2.81\% \\
+\cmidrule{1-9}
+\texttt{Sleep-B} (4.71 GB) & 8 & 0 & 19.86\% & 1.35\% & 1.30\% & +18.56\% & 19.34\% & 35.42 $\to$ 19.38\% \\
+\texttt{Sleep-B} (4.71 GB) & 8 & 1 & 1.12\% & 1.13\% & 1.13\% & $-$0.01\% & 1.15\% & 1.62 $\to$ 1.28\% \\
+\texttt{Sleep-B} (4.71 GB) & 8 & 2 & 0.65\% & 0.66\% & 0.68\% & $-$0.03\% & 0.65\% & 0.66 $\to$ 0.56\% \\
+\midrule
+\texttt{Sleep-CB} (1.50 GB) & 1 & 0 & 4.82\% & 2.42\% & 2.48\% & +2.34\% & 4.73\% & 25.89 $\to$ 4.90\% \\
+\texttt{Sleep-CB} (1.50 GB) & 1 & 1 & 4.79\% & 2.53\% & 2.55\% & +2.24\% & 4.75\% & 25.25 $\to$ 5.37\% \\
+\texttt{Sleep-CB} (1.50 GB) & 1 & 2 & 100.00\% & 0.40\% & 0.44\% & +99.56\% & 100.00\% & 100.00 $\to$ 100.00\% \\
+\cmidrule{1-9}
+\textbf{\texttt{Sleep-CB} (1.84 GB)} & \textbf{2} & \textbf{0} & \textbf{100.00\%} & \textbf{0.40\%} & \textbf{0.44\%} & \textbf{+99.56\%} & \textbf{100.00\%} & \textbf{100.00} $\to$ \textbf{100.00\%} \\
+\textbf{\texttt{Sleep-CB} (1.84 GB)} & \textbf{2} & \textbf{1} & \textbf{100.00\%} & \textbf{0.40\%} & \textbf{0.44\%} & \textbf{+99.55\%} & \textbf{100.00\%} & \textbf{100.00} $\to$ \textbf{100.00\%} \\
+\textbf{\texttt{Sleep-CB} (1.84 GB)} & \textbf{2} & \textbf{2} & \textbf{100.00\%} & \textbf{0.40\%} & \textbf{0.44\%} & \textbf{+99.56\%} & \textbf{100.00\%} & \textbf{100.00} $\to$ \textbf{100.00\%} \\
+\cmidrule{1-9}
+\textbf{\texttt{Sleep-CB} (2.53 GB)} & \textbf{4} & \textbf{0} & \textbf{100.00\%} & \textbf{0.40\%} & \textbf{0.44\%} & \textbf{+99.56\%} & \textbf{100.00\%} & \textbf{100.00} $\to$ \textbf{100.00\%} \\
+\textbf{\texttt{Sleep-CB} (2.53 GB)} & \textbf{4} & \textbf{1} & \textbf{99.98\%} & \textbf{0.40\%} & \textbf{0.45\%} & \textbf{+99.53\%} & \textbf{99.98\%} & \textbf{100.00} $\to$ \textbf{99.98\%} \\
+\textbf{\texttt{Sleep-CB} (2.53 GB)} & \textbf{4} & \textbf{2} & \textbf{100.00\%} & \textbf{0.40\%} & \textbf{0.44\%} & \textbf{+99.56\%} & \textbf{100.00\%} & \textbf{100.00} $\to$ \textbf{100.00\%} \\
+\cmidrule{1-9}
+\texttt{Sleep-CB} (3.91 GB) & 8 & 0 & 3.26\% & 3.25\% & 3.26\% & +0.01\% & 3.27\% & 15.88 $\to$ 3.56\% \\
+\texttt{Sleep-CB} (3.91 GB) & 8 & 1 & 1.32\% & 1.33\% & 1.33\% & $-$0.01\% & 1.31\% & 2.33 $\to$ 1.42\% \\
+\texttt{Sleep-CB} (n/a)$^{\dagger}$ & 8 & 2 & 1.34\% & 1.33\% & 1.34\% & +0.01\% & 1.33\% & 2.14 $\to$ 1.34\% \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\end{document}

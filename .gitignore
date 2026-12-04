@@ -1,0 +1,44 @@
+# Throwaway work
+_scratch/
+
+# Local Repowise index (machine-specific)
+.repowise/
+
+# Virtualenvs and Python caches
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.egg-info/
+.Python
+
+# Secrets and credentials (none in this tree yet; keep it that way)
+.env
+.env.*
+*.pem
+credentials.json
+secrets.json
+*api_key*
+*apikey*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Checkpoints and smoke leftovers (keep locked.json / smoke_results.json / metrics)
+*.pt
+*.pt.tmp
+*.pt.prev
+*.lock
+runs/_smoke/
+runs/train.pid
+runs/train_gpu*.pid
+runs/queue.pid
+runs/PAUSED
+runs/queue_args
+runs/queue.log
+runs/followup_waiter.log
+runs/curves.json
+runs/curves.js

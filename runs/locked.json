@@ -1,0 +1,17 @@
+{
+  "batch_size": 16,
+  "n_steps": 8000,
+  "trunc_sessions": 8,
+  "activation_checkpointing": true,
+  "steps_per_sec_b": 1.9021171499516116,
+  "peak_vram_gb": 5.122078895568848,
+  "estimated_hours": 35.34532816498368,
+  "param_count": 25865091,
+  "steps_per_sec_cb": 1.6082900049758537,
+  "d_ff": 4096,
+  "d_ff_choc": 3648,
+  "d_model": 384,
+  "n_slots": 1024,
+  "chance": 0.004166666666666667,
+  "n_attrs": 240
+}
